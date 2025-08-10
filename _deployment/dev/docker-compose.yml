@@ -1,0 +1,11 @@
+version: "3.7"
+services:
+  api:
+    build: ../../.
+    restart: always
+    ports:
+      - 5555:5555
+    env_file: ../../.env.development
+    volumes:
+      - ../../data:/usr/src/app/data
+      - ../../src:/usr/src/app/src

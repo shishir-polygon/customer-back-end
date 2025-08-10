@@ -1,0 +1,53 @@
+image: node:12.10.0
+
+stages:
+  - test
+  - deploy
+
+before_script:
+
+  - npm install
+  - touch $(pwd)/src/config/docker.env
+  - touch $(pwd)/.env.test
+  - echo "API_PORT=$API_PORT_TEST" >> "$(pwd)/.env.test"
+  - echo "MONGODB=$MONGODB_TEST" >> "$(pwd)/.env.test"
+  - echo "API_ADDRESS=$ADDRESS" >> "$(pwd)/.env.test"
+  - echo "NODE_ENV=$NODE_ENV_TEST" >> "$(pwd)/.env.test"
+   
+test:
+  stage: test
+  script:
+    - npm run test
+  services:
+    - mongo:latest
+
+deploy-to-AWS-dev:
+  only:
+    - master
+  stage: deploy
+  script:
+    - npm run build
+    - ls -la
+    - mkdir -p ~/.ssh
+    - echo -e "$PRIVATE_KEY_PANDA" > key.pem
+    - chmod 600 key.pem
+    - chmod 700 ~/.ssh
+    - '[[ -f /.dockerenv ]] && echo -e "Host *\n\tStrictHostKeyChecking no\n\n" > ~/.ssh/config'
+    - echo "API_PORT=$API_PORT_DEV" >> "./src/config/docker.env"
+    - echo "API_ADDRESS=$ADDRESS" >> "./src/config/docker.env"
+    - echo "MONGODB=$MONGODB_DEV" >> "./src/config/docker.env"
+    - echo "NODE_ENV=development" >> "./src/config/docker.env"
+    - echo "JWT_SECRET=$JWT_SECRET" >> "./src/config/docker.env"
+    - echo "JWT_REFRESH_SECRET=$JWT_REFRESH_SECRET" >> "./src/config/docker.env"
+    - echo "TWILIO_ACCOUNT_SID=$TWILIO_ACCOUNT_SID" >> "./src/config/docker.env"
+    - echo "TWILIO_AUTH_TOKEN=$TWILIO_AUTH_TOKEN" >> "./src/config/docker.env"
+    - echo "TWILIO_PHONE_NUMBER=$TWILIO_PHONE_NUMBER" >> "./src/config/docker.env"
+    - echo "ACCESS_KEY_ID_S3_PANDA=$ACCESS_KEY_ID_S3_PANDA" >> "./src/config/docker.env"
+    - echo "SECRET_ACCESS_KEY_ID_S3_PANDA=$SECRET_ACCESS_KEY_ID_S3_PANDA" >> "./src/config/docker.env"
+    - echo "AWS_REGION=$AWS_REGION" >> "./src/config/docker.env"
+    - echo "AWS_PUBLIC_BUCKET_NAME=$AWS_PUBLIC_BUCKET_NAME" >> "./src/config/docker.env"
+    - echo "$PANDA_CUSTOMER_GITLAB" >> "./src/config/mygitlab.txt"
+    - scp -i "key.pem" ./src/config/docker.env ubuntu@ec2-18-168-30-61.eu-west-2.compute.amazonaws.com:./docker.env
+    - scp -i "key.pem" ./src/config/mygitlab.txt ubuntu@ec2-18-168-30-61.eu-west-2.compute.amazonaws.com:./mygitlab.txt
+    - scp -i "key.pem" -r $(pwd)/dist ubuntu@ec2-18-168-30-61.eu-west-2.compute.amazonaws.com:./dist
+    - bash _deployment/deploy-dev.sh
